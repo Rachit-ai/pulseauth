@@ -107,6 +107,8 @@ export default function AddAccountModal({ onClose }) {
   const [batches, setBatches] = useState(/** @type {import('./MigrationSelect.jsx').Batch[]} */ ([]));
   const [sourceError, setSourceError] = useState('');
   const [pendingBlob, setPendingBlob] = useState(/** @type {{ blob: Blob, id: number }|null} */ (null));
+  /** True after "Scan next code": the camera starts without another tap. */
+  const [autoStartScan, setAutoStartScan] = useState(false);
   const tabRefs = useRef(/** @type {Record<string, HTMLButtonElement|null>} */ ({}));
   const initialFocusRef = useRef(/** @type {HTMLButtonElement|null} */ (null));
   const stepRef = useRef(step);
@@ -172,6 +174,7 @@ export default function AddAccountModal({ onClose }) {
   }, [handleText]);
 
   const selectTab = (/** @type {string} */ id) => {
+    setAutoStartScan(false);
     setTab(id);
     setSourceError('');
     setPendingBlob(null);
@@ -230,7 +233,7 @@ export default function AddAccountModal({ onClose }) {
       </>
     );
   } else if (step === 'migration') {
-    description = 'Accounts exported from Google Authenticator.';
+    description = 'Accounts from an export QR code (PulseAuth or Google Authenticator).';
     body = (
       <>
         {errorAlert}
@@ -239,10 +242,12 @@ export default function AddAccountModal({ onClose }) {
           onImported={onClose}
           onScanMore={() => {
             setStep('source');
+            setAutoStartScan(true);
             setTab(cameraLikely() ? 'scan' : 'upload');
           }}
           onBack={() => {
             setBatches([]);
+            setAutoStartScan(false);
             setStep('source');
           }}
         />
@@ -283,6 +288,7 @@ export default function AddAccountModal({ onClose }) {
           {tab === 'scan' ? (
             <ScanTab
               active
+              autoStart={autoStartScan}
               onText={(text) => handleText(text, 'scan')}
               onSwitchToUpload={() => selectTab('upload')}
               onReset={() => setSourceError('')}

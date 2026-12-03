@@ -43,9 +43,10 @@ export function cameraErrorMessage(err) {
   }
 }
 
-export default function ScanTab({ active = true, onText, onSwitchToUpload, onReset, error }) {
+export default function ScanTab({ active = true, autoStart = false, onText, onSwitchToUpload, onReset, error }) {
   const baseId = `scan-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`;
-  const [wanted, setWanted] = useState(false);
+  // autoStart: the user already asked to scan ("Scan next code"), so skip the Start camera step.
+  const [wanted, setWanted] = useState(autoStart);
   const [phase, setPhase] = useState(/** @type {'idle'|'loading'|'scanning'|'paused'|'error'} */ ('idle'));
   const [cameraError, setCameraError] = useState('');
   const [devices, setDevices] = useState(/** @type {MediaDeviceInfo[]} */ ([]));

@@ -110,6 +110,11 @@ export default function EmptyState() {
         </p>
       ) : null}
 
+      <p className="mt-6 max-w-md text-sm leading-relaxed text-muted">
+        <span className="font-medium text-fg">Moving from another device?</span> On that device, open Settings →
+        Backup → Move accounts to another device. Then tap Add account here, choose Scan QR and scan its codes.
+      </p>
+
       {mode === 'demo' ? (
         <p className="mt-6 max-w-sm border-t border-line pt-4 text-xs leading-relaxed text-muted">
           Demo mode: the sample accounts can be deleted, and anything you add here is temporary and not

@@ -75,7 +75,7 @@ export default function MigrationSelect({ batches, onImported, onScanMore, onBac
     <div className="space-y-5">
       <div>
         <h3 ref={headingRef} tabIndex={-1} className="text-base font-semibold text-fg focus:outline-none">
-          Import from Google Authenticator
+          Import accounts
         </h3>
         <p className="mt-1 text-sm text-muted">
           Choose the accounts to add. Accounts already in PulseAuth are not selected.

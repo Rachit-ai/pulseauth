@@ -12,6 +12,8 @@ Its only fetches are the browser's own update checks for `sw.js`, which carry no
   (`otpauth-migration://`) are supported, including exports spread over several QR codes.
 - AES-256-GCM vault with a PBKDF2-HMAC-SHA-256 key (600,000 iterations). Auto-lock, a privacy
   blur, encrypted backups and restore, a passphrase change, and an in-app RFC self-test.
+- Move every account to your phone or another computer by scanning a few QR codes from the
+  screen. Nothing goes over the network, and Google Authenticator can scan the same codes.
 - An installable PWA that works offline, in light and dark themes, designed for WCAG 2.2 AA.
 
 Built with Vite 6, React 18 and Tailwind CSS 3. The code is plain JavaScript with JSDoc. Crypto
@@ -24,7 +26,7 @@ Requires Node.js 20 or later.
 ```bash
 npm ci            # install the exact versions from package-lock.json
 npm run dev       # dev server on http://localhost:5173 (no CSP, no service worker)
-npm test          # Vitest: 404 tests (RFC vectors, Base32, otpauth, vault, shell logic)
+npm test          # Vitest: 412 tests (RFC vectors, Base32, otpauth, export, vault, shell logic)
 npm run build     # production build into dist/ (vite build + scripts/postbuild.js)
 npm run preview   # serve dist/ on http://localhost:4173
 ```
@@ -126,7 +128,7 @@ The derived key is a non-extractable `CryptoKey` held in a module-private variab
 | `pulseauth:vault` | `{ app, version, kdf: { name, hash, iterations }, salt, iv, ciphertext }`. Issuers, names and secrets exist only inside the ciphertext. |
 | `pulseauth:prefs` | `{ theme, autoLockMinutes, privacyBlur, shortcutsEnabled }` |
 
-- **Backups.** Settings → Backup → Download backup saves the encrypted envelope plus `exportedAt`
+- **Backups.** Settings → Backup → Download encrypted backup saves the encrypted envelope plus `exportedAt`
   as `pulseauth-backup-YYYY-MM-DD-HHmm.json`. It is still protected by your passphrase. A banner
   reminds you when you have never backed up, when accounts changed since the last backup, or when
   the last backup is more than 14 days old.
@@ -135,6 +137,17 @@ The derived key is a non-extractable `CryptoKey` held in a module-private variab
   - The file is validated before any passphrase is asked for.
   - Replacing an existing vault needs a typed `REPLACE` confirmation and first downloads a safety
     backup of the current vault.
+- **Moving to another device.** Each browser keeps its own vault; nothing syncs. To copy your
+  accounts, open Settings → Backup → Move accounts to another device and enter your passphrase.
+  - The app shows the accounts as one or more QR codes, with up to 4 accounts per code.
+  - On the other device, open PulseAuth, unlock or create a vault, and choose Add account → Scan QR.
+    Tap Scan next code there and Next code here until every code is scanned, then Import.
+  - The codes use Google Authenticator's `otpauth-migration://` export format, so Google
+    Authenticator can import them too.
+  - That format has no period field and only 6 or 8 digits. Accounts with 7 digits or a period
+    other than 30 s are listed instead; move those with Show Transfer QR in the account's menu.
+  - The codes hide after 60 s, the same safeguard as Show Transfer QR. Showing them again needs the
+    passphrase.
 - **Demo mode** keeps everything in memory and writes nothing.
 - **Multiple tabs.** If another tab changes the vault, an unlocked tab locks itself instead of
   overwriting newer data.
@@ -155,13 +168,14 @@ The derived key is a non-extractable `CryptoKey` held in a module-private variab
 
 ## Tests
 
-`npm test` runs 404 Vitest tests in Node:
+`npm test` runs 412 Vitest tests in Node:
 
 | File | Tests | Covers |
 |---|---|---|
 | `tests/totp.test.js` | 147 | Every RFC 4226 and RFC 6238 vector (SHA-1/256/512), counter encoding, timing helpers, the self-test |
 | `tests/base32.test.js` | 70 | RFC 4648 Base32, lenient input, exact error positions |
 | `tests/otpauth.test.js` | 134 | `otpauth://` parsing and building, Google Authenticator migration protobuf decoding |
+| `tests/export.test.js` | 8 | Move-accounts export codes: round trip through the importer, splitting over several codes, skipped accounts, Base64 format |
 | `tests/vault.test.js` | 41 | Envelope format, wrong passphrase, tampering, iteration upgrade, passphrase change, backup round-trip, hostile backup files, multi-tab conflicts |
 | `tests/shell.test.js` | 12 | Auto-lock timing, shortcut mapping, backup-reminder rules, unlock cooldown |
 
@@ -183,7 +197,7 @@ src/
   main.jsx, App.jsx        entry point; screens, vault lifecycle, AppContext
   lib/                     framework-free logic
     totp.js, codes.js        HOTP/TOTP via WebCrypto; per-account key cache
-    base32.js, otpauth.js    RFC 4648 Base32; otpauth:// and otpauth-migration:// parsing
+    base32.js, otpauth.js    RFC 4648 Base32; otpauth:// parsing; otpauth-migration:// import and export
     vault.js, strength.js    encrypted vault, backups; passphrase strength
     accounts.js              account model, validation, duplicates, sorting, demo data
     qr.js                    QR decode (jsQR) and render (qrcode-generator), lazily loaded
@@ -194,6 +208,7 @@ src/
     screens/                 welcome, create vault, unlock, damaged, unsupported
     add/                     Add account: scan, upload, review form, live preview, GA import
     settings/                Settings sections (appearance, security, backup, clock, self-test)
+    MoveAccountsModal        Move accounts to another device (export QR codes)
     AccountGrid, AccountCard, CountdownRing, Header, Banners, Modal, Toast, Menu, …
 tests/                     Vitest suites
 ```
@@ -335,3 +350,12 @@ Verified during development, in the production build served by `vite preview` in
 26. There are a few helper modules beyond the spec's file list: `idle.js`, `shortcuts.js`,
     `ErrorBoundary.jsx`, `screens/ScreenLayout.jsx`, `screens/EraseVaultPanel.jsx` and
     `settings/*Section.jsx`. The PWA icons were generated once by a script that is not shipped.
+
+*Added after the first release*
+
+27. **Move accounts to another device** goes beyond the spec, which only asked for a per-account
+    Transfer QR.
+    - It lives in Settings → Backup. The empty vault screen points to it.
+    - The export dialog was renamed from "Import from Google Authenticator" to "Import accounts",
+      because PulseAuth's own codes now arrive there too.
+    - After **Scan next code**, the camera starts without another tap.

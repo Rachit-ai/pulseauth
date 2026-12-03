@@ -8,6 +8,7 @@ import EditAccountModal from './components/EditAccountModal.jsx';
 import DeleteAccountDialog from './components/DeleteAccountDialog.jsx';
 import AddAccountModal from './components/add/AddAccountModal.jsx';
 import TransferQrModal from './components/TransferQrModal.jsx';
+import MoveAccountsModal from './components/MoveAccountsModal.jsx';
 import SettingsModal from './components/settings/SettingsModal.jsx';
 import AboutModal from './components/AboutModal.jsx';
 import ImportBackupFlow from './components/ImportBackupFlow.jsx';
@@ -875,6 +876,8 @@ function renderModal(modal, accounts, close) {
       return account ? <DeleteAccountDialog key={key} account={account} onClose={close} /> : null;
     case 'transfer':
       return account ? <TransferQrModal key={key} account={account} onClose={close} /> : null;
+    case 'move':
+      return <MoveAccountsModal key={key} onClose={close} />;
     case 'settings':
       return <SettingsModal key="settings" section={props.section} onClose={close} />;
     case 'about':

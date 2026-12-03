@@ -9,7 +9,7 @@
  * free-form part of the input.
  */
 
-import { Base32Error, encodeBase32, normalizeSecret, secretBits, WEAK_SECRET_BITS } from './base32.js';
+import { Base32Error, decodeBase32, encodeBase32, normalizeSecret, secretBits, WEAK_SECRET_BITS } from './base32.js';
 import { normalizeAlgorithm } from './totp.js';
 
 /** @typedef {'SHA1'|'SHA256'|'SHA512'} Algorithm */
@@ -725,4 +725,273 @@ function splitMigrationName(rawName, rawIssuer) {
     name = name.slice(issuer.length + 1);
   }
   return { issuer, name: name.replace(/^\s+/, '') };
+}
+
+// ---------------------------------------------------------------------------------------------
+// Export: accounts → otpauth-migration:// QR codes ("Move accounts to another device")
+// ---------------------------------------------------------------------------------------------
+
+/** Most accounts per export QR code. Small codes scan reliably from a computer screen. */
+export const EXPORT_MAX_ACCOUNTS_PER_CODE = 4;
+/** Longest export link per QR code, in characters (about QR version 16 at error level M). */
+export const EXPORT_MAX_URI_LENGTH = 480;
+
+const EXPORT_URI_PREFIX = 'otpauth-migration://offline?data=';
+/** Our algorithm names → OtpParameters.algorithm enum. */
+const EXPORT_ALGORITHMS = Object.freeze({ SHA1: 1, SHA256: 2, SHA512: 3 });
+/** MigrationPayload.version written by Google Authenticator. */
+const EXPORT_VERSION = 1;
+
+/**
+ * @typedef {Object} MigrationExport
+ * @property {string[]} uris  one otpauth-migration:// link per QR code, in batch order
+ * @property {number} count   accounts included in the links
+ * @property {Array<{ id: string, issuer: string, name: string, reason: string }>} skipped
+ */
+
+/**
+ * Builds Google Authenticator-compatible export links for `accounts`, split over as few QR codes
+ * as the size limits allow. PulseAuth (Add account → Scan QR) and Google Authenticator both import
+ * them; the codes share one random batch id so the importer knows they belong together.
+ *
+ * The format has no period field and knows only 6 or 8 digits, so accounts with 7 digits or a
+ * period other than 30 s (and anything else it cannot carry) are returned in `skipped` with a
+ * reason instead of being exported with settings that would produce wrong codes.
+ *
+ * The links contain the secret keys. Raw key bytes are zeroed after use (best effort: the Base64
+ * text cannot be wiped).
+ * @param {ReadonlyArray<any>} accounts
+ * @param {{ batchId?: number, maxPerCode?: number, maxLength?: number }} [options]
+ * @returns {MigrationExport}
+ */
+export function buildMigrationExport(accounts, options = {}) {
+  const maxPerCode =
+    Number.isInteger(options.maxPerCode) && options.maxPerCode > 0 ? options.maxPerCode : EXPORT_MAX_ACCOUNTS_PER_CODE;
+  const maxLength =
+    Number.isInteger(options.maxLength) && options.maxLength > 0 ? options.maxLength : EXPORT_MAX_URI_LENGTH;
+  const batchId =
+    Number.isInteger(options.batchId) && options.batchId > 0 && options.batchId <= 0x7fffffff
+      ? options.batchId
+      : randomBatchId();
+
+  /** @type {MigrationExport['skipped']} */
+  const skipped = [];
+  /** @type {Uint8Array[]} one encoded OtpParameters message per exportable account */
+  const entries = [];
+  for (const account of Array.isArray(accounts) ? accounts : []) {
+    const result = encodeExportEntry(account);
+    if (result.bytes) {
+      entries.push(result.bytes);
+    } else {
+      skipped.push({
+        id: String(account?.id ?? ''),
+        issuer: String(account?.issuer ?? ''),
+        name: String(account?.name ?? ''),
+        reason: result.reason,
+      });
+    }
+  }
+
+  try {
+    // Greedy packing. While packing, the batch fields are measured at a size no real export
+    // reaches (999), so the final links can only be the same length or shorter.
+    /** @type {Uint8Array[][]} */
+    const groups = [];
+    /** @type {Uint8Array[]} */
+    let current = [];
+    for (const entry of entries) {
+      if (current.length > 0) {
+        const tooMany = current.length >= maxPerCode;
+        const tooLong =
+          !tooMany && buildExportUri([...current, entry], { size: 999, index: 998, id: batchId }).length > maxLength;
+        if (tooMany || tooLong) {
+          groups.push(current);
+          current = [];
+        }
+      }
+      current.push(entry);
+    }
+    if (current.length > 0) groups.push(current);
+
+    const uris = groups.map((group, index) => buildExportUri(group, { size: groups.length, index, id: batchId }));
+    return { uris, count: entries.length, skipped };
+  } finally {
+    for (const entry of entries) entry.fill(0);
+  }
+}
+
+/** A random, non-zero int32 batch id (proto3 would drop a zero). */
+function randomBatchId() {
+  const value = new Uint32Array(1);
+  globalThis.crypto.getRandomValues(value);
+  return value[0] & 0x7fffffff || 1;
+}
+
+/**
+ * Encodes one account as an OtpParameters message, or says why it cannot be exported.
+ * @param {any} account
+ * @returns {{ bytes: Uint8Array, reason?: undefined } | { bytes?: undefined, reason: string }}
+ */
+function encodeExportEntry(account) {
+  if (!account || typeof account !== 'object') return { reason: 'Is not a valid account.' };
+  const type = String(account.type ?? 'totp').toLowerCase();
+  if (type !== 'totp' && type !== 'hotp') return { reason: 'Uses an OTP type these QR codes cannot carry.' };
+
+  const algorithm = EXPORT_ALGORITHMS[/** @type {keyof typeof EXPORT_ALGORITHMS} */ (String(account.algorithm ?? 'SHA1'))];
+  if (!algorithm) return { reason: 'Uses an algorithm these QR codes cannot carry.' };
+
+  const digits = Number(account.digits ?? DEFAULT_DIGITS);
+  if (digits !== 6 && digits !== 8) return { reason: `Uses ${digits}-digit codes; these QR codes carry only 6 or 8 digits.` };
+
+  if (type === 'totp') {
+    const period = Number(account.period ?? DEFAULT_PERIOD);
+    if (period !== DEFAULT_PERIOD) {
+      return { reason: `Uses ${period}-second codes; these QR codes carry only 30-second codes.` };
+    }
+  }
+
+  let counter = 0;
+  if (type === 'hotp') {
+    counter = Number(account.counter ?? 0);
+    if (!Number.isSafeInteger(counter) || counter < 0) return { reason: 'Its HOTP counter is not valid.' };
+  }
+
+  /** @type {Uint8Array} */
+  let secret;
+  try {
+    secret = decodeBase32(String(account.secret ?? ''));
+  } catch {
+    return { reason: 'Its secret key is damaged.' };
+  }
+  if (secret.length === 0) return { reason: 'Has no secret key.' };
+
+  const writer = new ProtoWriter();
+  try {
+    // OtpParameters: secret = 1, name = 2, issuer = 3, algorithm = 4, digits = 5, type = 6,
+    // counter = 7.
+    writer.bytes(1, secret);
+    writer.text(2, String(account.name ?? ''));
+    writer.text(3, String(account.issuer ?? ''));
+    writer.varint(4, algorithm);
+    writer.varint(5, digits === 8 ? 2 : 1);
+    writer.varint(6, type === 'hotp' ? 1 : 2);
+    if (type === 'hotp' && counter > 0) writer.varint(7, counter);
+    return { bytes: writer.finish() };
+  } finally {
+    secret.fill(0);
+    writer.wipe();
+  }
+}
+
+/**
+ * Builds one otpauth-migration:// link from encoded OtpParameters messages.
+ * @param {Uint8Array[]} entries
+ * @param {{ size: number, index: number, id: number }} batch
+ */
+function buildExportUri(entries, batch) {
+  const writer = new ProtoWriter();
+  try {
+    // MigrationPayload: otp_parameters = 1 (repeated), version = 2, batch_size = 3,
+    // batch_index = 4, batch_id = 5.
+    for (const entry of entries) writer.bytes(1, entry);
+    writer.varint(2, EXPORT_VERSION);
+    writer.varint(3, batch.size);
+    if (batch.index > 0) writer.varint(4, batch.index);
+    writer.varint(5, batch.id);
+    const payload = writer.finish();
+    try {
+      return EXPORT_URI_PREFIX + encodeURIComponent(encodeBase64(payload));
+    } finally {
+      payload.fill(0);
+    }
+  } finally {
+    writer.wipe();
+  }
+}
+
+/** Minimal protobuf writer: non-negative varints and length-delimited fields only. */
+class ProtoWriter {
+  constructor() {
+    /** @type {Uint8Array[]} */
+    this.parts = [];
+    this.length = 0;
+  }
+
+  /** @param {number[]|Uint8Array} part */
+  push(part) {
+    const bytes = part instanceof Uint8Array ? part : Uint8Array.from(part);
+    this.parts.push(bytes);
+    this.length += bytes.length;
+  }
+
+  /** @param {number} field @param {number} wire */
+  key(field, wire) {
+    this.push(varintBytes(field * 8 + wire));
+  }
+
+  /** @param {number} field @param {number} value non-negative safe integer */
+  varint(field, value) {
+    this.key(field, WIRE_VARINT);
+    this.push(varintBytes(value));
+  }
+
+  /** @param {number} field @param {Uint8Array} value copied, so the caller may wipe its own */
+  bytes(field, value) {
+    this.key(field, WIRE_LENGTH_DELIMITED);
+    this.push(varintBytes(value.length));
+    this.push(Uint8Array.from(value));
+  }
+
+  /** @param {number} field @param {string} value UTF-8 encoded */
+  text(field, value) {
+    this.bytes(field, new TextEncoder().encode(value));
+  }
+
+  /** @returns {Uint8Array} the message so far, as one new array */
+  finish() {
+    const out = new Uint8Array(this.length);
+    let offset = 0;
+    for (const part of this.parts) {
+      out.set(part, offset);
+      offset += part.length;
+    }
+    return out;
+  }
+
+  /** Zeroes every part (they may hold key bytes). */
+  wipe() {
+    for (const part of this.parts) part.fill(0);
+    this.parts = [];
+    this.length = 0;
+  }
+}
+
+/** @param {number} value non-negative safe integer → protobuf varint bytes */
+function varintBytes(value) {
+  let rest = BigInt(value);
+  /** @type {number[]} */
+  const out = [];
+  do {
+    let byte = Number(rest & 0x7fn);
+    rest >>= 7n;
+    if (rest > 0n) byte |= 0x80;
+    out.push(byte);
+  } while (rest > 0n);
+  return out;
+}
+
+/**
+ * Standard, padded Base64 (the form Google Authenticator writes).
+ * @param {Uint8Array} bytes
+ */
+function encodeBase64(bytes) {
+  let out = '';
+  for (let i = 0; i < bytes.length; i += 3) {
+    const triple = (bytes[i] << 16) | ((bytes[i + 1] ?? 0) << 8) | (bytes[i + 2] ?? 0);
+    out += BASE64_ALPHABET[(triple >> 18) & 63];
+    out += BASE64_ALPHABET[(triple >> 12) & 63];
+    out += i + 1 < bytes.length ? BASE64_ALPHABET[(triple >> 6) & 63] : '=';
+    out += i + 2 < bytes.length ? BASE64_ALPHABET[triple & 63] : '=';
+  }
+  return out;
 }
