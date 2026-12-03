@@ -1,0 +1,462 @@
+/*
+ * PulseAuth design system: tokens, base styles and shared component classes (CONTRACT §5).
+ *
+ * Tokens are CSS custom properties holding space-separated RGB channels ("9 9 11"), consumed by
+ * Tailwind as rgb(var(--token) / <alpha-value>). :root carries the dark theme; the light theme
+ * applies to :root[data-theme="light"] and, when the user follows the system setting (no
+ * data-theme attribute), to a light OS preference. prefs.applyTheme() sets / removes data-theme;
+ * public/theme-init.js does the same before first paint.
+ *
+ * Contrast (WCAG 2.2 AA; 4.5:1 for text, 3:1 for UI boundaries), verified for both themes:
+ *   dark   on-accent #09090B on #10B981 7.8 (on the cyan-tinted corner 8.5)
+ *          on-danger #09090B on #EF4444 5.3
+ *          muted #A1A1AA on bg 7.8, card 7.3, elev 6.9
+ *          accent on card 7.4 / elev 7.0, danger on card 5.0 / elev 4.7, warn on card 8.7
+ *          input border #71717A vs card 3.9 / elev 3.7 / bg 4.1
+ *   light  on-accent #FFFFFF on #047857 5.5 (cyan-tinted corner 5.5)
+ *          on-danger #FFFFFF on #B91C1C 6.5
+ *          muted #52525B on bg 7.4, card 7.7, elev 7.0
+ *          accent on card 5.5 / elev 5.0, danger on card 6.5 / elev 5.9, warn on card 5.0 / elev 4.6
+ *          input border #8A8A93 vs card 3.4 / elev 3.1 / bg 3.3
+ *   Hover states move away from the text colour, so contrast only ever improves.
+ *   Monogram badges, worst case over all 360 hues: 7.4:1 dark, 6.0:1 light.
+ *
+ * Component classes (all safelisted in tailwind.config.js):
+ *   .btn + .btn-primary | .btn-secondary | .btn-ghost | .btn-danger   (44 px min height)
+ *   .btn-icon        44 x 44 icon button (needs aria-label); aria-pressed / aria-expanded="true"
+ *                    render it highlighted
+ *   .input .label .hint .field-error   form controls ([aria-invalid="true"] = danger border)
+ *   .card .chip .kbd .link .section-title
+ *   .code-digits     OTP code typography; add .is-blurred for the privacy blur
+ *   .monogram        account badge; set style={{ '--mono-h': hue }} (0-359, format.monogramHue)
+ *   .ring-track .ring-progress .ring-text   countdown ring; data-level="warn" | "crit" on an
+ *                    ancestor (or on the element itself) switches to amber / red
+ *   .modal-backdrop .modal-panel .toast-region .menu-popup .menu-item .switch-track
+ *   .switch-thumb .logo-stop-a .logo-stop-b   (internals of Modal / Toast / Menu / Switch / Logo)
+ * Utilities: .pt-safe .pb-safe .px-safe (safe-area insets; index.html sets viewport-fit=cover)
+ *            .shadow-popover (the one soft elevation shadow: menus, dialogs, toasts)
+ */
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* ------------------------------------------------------------------------------------------ */
+/* Tokens                                                                                     */
+/* ------------------------------------------------------------------------------------------ */
+@layer base {
+  :root {
+    color-scheme: dark;
+
+    --bg: 9 9 11; /* #09090B */
+    --card: 18 18 22; /* #121216 */
+    --elev: 24 24 27; /* #18181B */
+    --line: 39 39 42; /* #27272A */
+    --fg: 250 250 250; /* #FAFAFA */
+    --muted: 161 161 170; /* #A1A1AA */
+    --accent: 16 185 129; /* #10B981 emerald */
+    --accent2: 34 211 238; /* #22D3EE cyan */
+    --warn: 245 158 11; /* #F59E0B amber */
+    --danger: 239 68 68; /* #EF4444 red */
+    --on-accent: 9 9 11; /* #09090B: dark text on emerald (white would be only 2.5:1) */
+    --on-danger: 9 9 11; /* #09090B */
+
+    /* Internal tokens (not Tailwind colours). */
+    --input-line: 113 113 122; /* #71717A: form-field boundary, >= 3:1 (WCAG 1.4.11) */
+    --accent-hover: 52 211 153; /* #34D399 */
+    --danger-hover: 248 113 113; /* #F87171 */
+    --scrim: 0 0 0;
+    --scrim-alpha: 0.6;
+    --popover-shadow: 0 12px 32px -12px rgb(0 0 0 / 0.7);
+
+    /* Monogram badge: hsl(var(--mono-h) S L); the hue comes from format.monogramHue(). */
+    --mono-bg-s: 45%;
+    --mono-bg-l: 22%;
+    --mono-fg-s: 80%;
+    --mono-fg-l: 85%;
+
+    /* Native checkboxes, radios and range inputs follow the theme accent. */
+    accent-color: rgb(var(--accent));
+  }
+
+  :root[data-theme='light'] {
+    color-scheme: light;
+
+    --bg: 250 250 250; /* #FAFAFA */
+    --card: 255 255 255; /* #FFFFFF */
+    --elev: 244 244 245; /* #F4F4F5 */
+    --line: 228 228 231; /* #E4E4E7 */
+    --fg: 9 9 11; /* #09090B */
+    --muted: 82 82 91; /* #52525B */
+    --accent: 4 120 87; /* #047857 */
+    --accent2: 14 116 144; /* #0E7490 */
+    --warn: 180 83 9; /* #B45309 */
+    --danger: 185 28 28; /* #B91C1C */
+    --on-accent: 255 255 255; /* #FFFFFF */
+    --on-danger: 255 255 255; /* #FFFFFF */
+
+    --input-line: 138 138 147; /* #8A8A93 */
+    --accent-hover: 6 95 70; /* #065F46 */
+    --danger-hover: 153 27 27; /* #991B1B */
+    --scrim: 9 9 11;
+    --scrim-alpha: 0.4;
+    --popover-shadow: 0 12px 32px -12px rgb(9 9 11 / 0.18);
+
+    --mono-bg-s: 70%;
+    --mono-bg-l: 92%;
+    --mono-fg-s: 60%;
+    --mono-fg-l: 24%;
+  }
+
+  /* Appearance "System" (no data-theme attribute) follows the OS; an explicit Dark choice wins.
+     Keep this block identical to :root[data-theme='light'] above. */
+  @media (prefers-color-scheme: light) {
+    :root:not([data-theme='dark']) {
+      color-scheme: light;
+
+      --bg: 250 250 250;
+      --card: 255 255 255;
+      --elev: 244 244 245;
+      --line: 228 228 231;
+      --fg: 9 9 11;
+      --muted: 82 82 91;
+      --accent: 4 120 87;
+      --accent2: 14 116 144;
+      --warn: 180 83 9;
+      --danger: 185 28 28;
+      --on-accent: 255 255 255;
+      --on-danger: 255 255 255;
+
+      --input-line: 138 138 147;
+      --accent-hover: 6 95 70;
+      --danger-hover: 153 27 27;
+      --scrim: 9 9 11;
+      --scrim-alpha: 0.4;
+      --popover-shadow: 0 12px 32px -12px rgb(9 9 11 / 0.18);
+
+      --mono-bg-s: 70%;
+      --mono-bg-l: 92%;
+      --mono-fg-s: 60%;
+      --mono-fg-l: 24%;
+    }
+  }
+
+  /* ---------------------------------------------------------------------------------------- */
+  /* Base elements                                                                            */
+  /* ---------------------------------------------------------------------------------------- */
+  html {
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  body {
+    @apply bg-bg font-sans text-fg antialiased;
+    min-height: 100vh;
+    min-height: 100dvh;
+  }
+
+  /* One visible 2 px accent focus ring for every focusable element (WCAG 2.4.7 / 2.4.11). */
+  :focus-visible {
+    outline: 2px solid rgb(var(--accent));
+    outline-offset: 2px;
+  }
+
+  ::selection {
+    background-color: rgb(var(--accent) / 0.3);
+    color: rgb(var(--fg));
+  }
+}
+
+/* ------------------------------------------------------------------------------------------ */
+/* Components                                                                                 */
+/* ------------------------------------------------------------------------------------------ */
+@layer components {
+  /* Buttons -------------------------------------------------------------------------------- */
+  .btn {
+    @apply inline-flex min-h-[44px] select-none items-center justify-center gap-2 rounded-xl px-4 text-sm font-medium transition;
+    -webkit-user-select: none;
+  }
+  .btn:active:not(:disabled):not([aria-disabled='true']) {
+    transform: translateY(1px);
+  }
+  .btn:disabled,
+  .btn[aria-disabled='true'] {
+    @apply cursor-not-allowed opacity-50;
+  }
+
+  /* Solid emerald with a faint cyan tint towards one corner; text stays >= 5.4:1 everywhere. */
+  .btn-primary {
+    @apply bg-accent text-on-accent;
+    background-image: linear-gradient(
+      120deg,
+      rgb(var(--accent2) / 0) 35%,
+      rgb(var(--accent2) / 0.22) 100%
+    );
+  }
+  .btn-primary:hover:not(:disabled):not([aria-disabled='true']) {
+    background-color: rgb(var(--accent-hover));
+  }
+
+  .btn-secondary {
+    @apply border border-line bg-elev text-fg;
+  }
+  .btn-secondary:hover:not(:disabled):not([aria-disabled='true']) {
+    @apply bg-line/60;
+  }
+
+  .btn-ghost {
+    @apply bg-transparent text-muted;
+  }
+  .btn-ghost:hover:not(:disabled):not([aria-disabled='true']) {
+    @apply bg-elev text-fg;
+  }
+
+  .btn-danger {
+    @apply bg-danger text-on-danger;
+  }
+  .btn-danger:hover:not(:disabled):not([aria-disabled='true']) {
+    background-color: rgb(var(--danger-hover));
+  }
+
+  .btn-icon {
+    @apply inline-flex h-11 w-11 shrink-0 select-none items-center justify-center rounded-xl text-muted transition;
+    -webkit-user-select: none;
+  }
+  .btn-icon:hover:not(:disabled):not([aria-disabled='true']),
+  .btn-icon[aria-pressed='true'],
+  .btn-icon[aria-expanded='true'] {
+    @apply bg-elev text-fg;
+  }
+  .btn-icon:disabled,
+  .btn-icon[aria-disabled='true'] {
+    @apply cursor-not-allowed opacity-50;
+  }
+
+  /* Forms ---------------------------------------------------------------------------------- */
+  /* 16 px text keeps iOS Safari from zooming into focused fields. The boundary uses
+     --input-line (not --line) so an empty field is identifiable at >= 3:1 (WCAG 1.4.11). */
+  .input {
+    @apply block min-h-[44px] w-full rounded-xl border bg-elev px-3 py-2 text-base text-fg transition-colors placeholder:text-muted;
+    border-color: rgb(var(--input-line));
+  }
+  .input:hover:not(:disabled):not(:focus):not([aria-invalid='true']) {
+    border-color: rgb(var(--muted));
+  }
+  .input[aria-invalid='true'] {
+    @apply border-danger;
+  }
+  .input:disabled {
+    @apply cursor-not-allowed opacity-60;
+  }
+
+  .label {
+    @apply block text-sm font-medium text-fg;
+  }
+
+  .hint {
+    @apply text-xs text-muted;
+  }
+
+  .field-error {
+    @apply flex items-start gap-1.5 text-xs font-medium text-danger;
+  }
+
+  /* Surfaces ------------------------------------------------------------------------------- */
+  /* No overflow clipping and no stacking context: account menus pop out of the card
+     (Menu.jsx, absolute + z-30). */
+  .card {
+    @apply rounded-2xl border border-line bg-card;
+  }
+
+  .chip {
+    @apply inline-flex items-center gap-1.5 rounded-full border border-line px-2.5 py-1 text-xs font-medium text-muted;
+  }
+
+  .kbd {
+    @apply inline-flex h-6 min-w-[1.5rem] items-center justify-center rounded-md border border-line bg-elev px-1.5 font-mono text-xs font-medium text-fg;
+    box-shadow: inset 0 -1px 0 rgb(var(--line));
+  }
+
+  .link {
+    @apply rounded-sm font-medium text-accent underline decoration-accent/40 underline-offset-2 transition-colors;
+  }
+  .link:hover {
+    @apply decoration-accent;
+  }
+
+  .section-title {
+    @apply text-xs font-semibold uppercase tracking-wider text-muted;
+  }
+
+  /* Codes ---------------------------------------------------------------------------------- */
+  .code-digits {
+    @apply whitespace-nowrap font-mono text-[28px] font-semibold leading-tight tracking-wide tabular-nums sm:text-[32px];
+    transition: filter 150ms ease-out;
+  }
+
+  .is-blurred {
+    filter: blur(8px);
+    -webkit-user-select: none;
+    user-select: none;
+  }
+
+  /* Monogram badge: hue per account via style={{ '--mono-h': hue }}; S/L per theme above. */
+  .monogram {
+    @apply inline-flex h-10 w-10 shrink-0 select-none items-center justify-center rounded-xl text-base font-semibold;
+    -webkit-user-select: none;
+    background-color: hsl(var(--mono-h, 160) var(--mono-bg-s) var(--mono-bg-l));
+    color: hsl(var(--mono-h, 160) var(--mono-fg-s) var(--mono-fg-l));
+  }
+
+  /* Countdown ring ------------------------------------------------------------------------- */
+  /* stroke-dashoffset is written per frame through refs, so only colours transition here. */
+  .ring-track {
+    fill: none;
+    stroke: rgb(var(--line));
+  }
+  .ring-progress {
+    fill: none;
+    stroke: rgb(var(--accent));
+    transition: stroke 150ms ease-out;
+  }
+  /* Seconds label inside the ring: works as SVG <text> (fill) or as an HTML element (color). */
+  .ring-text {
+    color: rgb(var(--accent));
+    fill: currentColor;
+    font-variant-numeric: tabular-nums;
+    transition: color 150ms ease-out;
+  }
+  [data-level='warn'] .ring-progress,
+  .ring-progress[data-level='warn'] {
+    stroke: rgb(var(--warn));
+  }
+  [data-level='crit'] .ring-progress,
+  .ring-progress[data-level='crit'] {
+    stroke: rgb(var(--danger));
+  }
+  [data-level='warn'] .ring-text,
+  .ring-text[data-level='warn'] {
+    color: rgb(var(--warn));
+  }
+  [data-level='crit'] .ring-text,
+  .ring-text[data-level='crit'] {
+    color: rgb(var(--danger));
+  }
+
+  /* Overlays (Modal.jsx, Toast.jsx, Menu.jsx) ----------------------------------------------- */
+  .modal-backdrop {
+    background-color: rgb(var(--scrim) / var(--scrim-alpha));
+  }
+
+  /* dvh tracks the visible viewport on mobile browsers with collapsing toolbars. */
+  .modal-panel {
+    max-height: 90vh;
+    max-height: 90dvh;
+    box-shadow: var(--popover-shadow);
+  }
+
+  .toast-region {
+    @apply pointer-events-none fixed inset-x-0 z-[60] flex flex-col items-center gap-2 px-4;
+    bottom: calc(1rem + env(safe-area-inset-bottom, 0px));
+  }
+
+  .menu-popup {
+    @apply absolute z-30 min-w-[12rem] max-w-[calc(100vw-2rem)] overflow-hidden rounded-xl border border-line bg-card py-1 outline-none;
+    box-shadow: var(--popover-shadow);
+  }
+  .menu-item {
+    @apply flex min-h-[44px] w-full select-none items-center gap-3 px-3 text-left text-sm font-medium text-fg transition-colors;
+    -webkit-user-select: none;
+  }
+  .menu-item:hover:not([aria-disabled='true']),
+  .menu-item:focus-visible {
+    @apply bg-elev;
+  }
+  /* Items sit flush inside a clipped popup, so their focus ring is drawn inset. */
+  .menu-item:focus-visible {
+    outline-offset: -2px;
+  }
+  .menu-item[aria-disabled='true'] {
+    @apply cursor-not-allowed opacity-50;
+  }
+
+  /* Switch (Switch.jsx): outlined pill when off, solid accent when on; the thumb position
+     carries the state as well as the colour. */
+  .switch-track {
+    @apply relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border border-muted bg-transparent transition-colors;
+  }
+  .switch-track[aria-checked='true'] {
+    @apply border-accent bg-accent;
+  }
+  .switch-thumb {
+    @apply pointer-events-none block h-[18px] w-[18px] translate-x-[2px] rounded-full bg-muted transition-transform;
+  }
+  .switch-track[aria-checked='true'] .switch-thumb {
+    @apply translate-x-[22px] bg-on-accent;
+  }
+
+  /* Logo gradient stops (Icons.jsx Logo) follow the theme's accent pair. */
+  .logo-stop-a {
+    stop-color: rgb(var(--accent));
+  }
+  .logo-stop-b {
+    stop-color: rgb(var(--accent2));
+  }
+}
+
+/* ------------------------------------------------------------------------------------------ */
+/* Utilities                                                                                  */
+/* ------------------------------------------------------------------------------------------ */
+@layer utilities {
+  .pt-safe {
+    padding-top: env(safe-area-inset-top, 0px);
+  }
+  .pb-safe {
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+  .px-safe {
+    padding-left: env(safe-area-inset-left, 0px);
+    padding-right: env(safe-area-inset-right, 0px);
+  }
+  .shadow-popover {
+    box-shadow: var(--popover-shadow);
+  }
+}
+
+/* ------------------------------------------------------------------------------------------ */
+/* Motion and forced colours                                                                  */
+/* ------------------------------------------------------------------------------------------ */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+
+  /* Exception: a busy indicator must still read as "working", so the spinner keeps turning,
+     slowly. Everything else (sheets, toasts, rings, blur) is instant. */
+  .spinner {
+    animation-duration: 1.6s !important;
+    animation-iteration-count: infinite !important;
+  }
+}
+
+@media (forced-colors: active) {
+  .switch-track {
+    border-color: ButtonText;
+  }
+  .switch-thumb {
+    forced-color-adjust: none;
+    background-color: ButtonText;
+  }
+  .switch-track[aria-checked='true'] {
+    forced-color-adjust: none;
+    background-color: Highlight;
+    border-color: Highlight;
+  }
+  .switch-track[aria-checked='true'] .switch-thumb {
+    background-color: HighlightText;
+  }
+}

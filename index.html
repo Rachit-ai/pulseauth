@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <!-- CSP -->
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="referrer" content="no-referrer" />
+    <title>PulseAuth</title>
+    <meta
+      name="description"
+      content="Two-step verification codes (TOTP and HOTP) generated in your browser. Your accounts stay in an encrypted vault on this device; nothing is sent to a server."
+    />
+    <meta name="color-scheme" content="dark light" />
+    <meta name="theme-color" content="#09090B" media="(prefers-color-scheme: dark)" />
+    <meta name="theme-color" content="#FAFAFA" media="(prefers-color-scheme: light)" />
+    <link rel="icon" href="/icons/favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" sizes="180x180" />
+    <link rel="manifest" href="/manifest.json" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="apple-mobile-web-app-title" content="PulseAuth" />
+    <meta name="format-detection" content="telephone=no" />
+    <script src="/theme-init.js"></script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <noscript>
+      <p class="mx-auto max-w-md px-4 py-16 text-center text-sm">
+        PulseAuth needs JavaScript to generate codes and to decrypt your vault. It runs entirely
+        in this browser and sends nothing to a server. Enable JavaScript, then reload this page.
+      </p>
+    </noscript>
+    <script type="module" src="/src/main.jsx"></script>
+  </body>
+</html>

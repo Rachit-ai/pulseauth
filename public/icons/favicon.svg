@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <title>PulseAuth</title>
+  <defs>
+    <linearGradient id="pulseauth-ring" x1="136" y1="376" x2="376" y2="136" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#10B981"/>
+      <stop offset="1" stop-color="#22D3EE"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="#09090B"/>
+  <circle cx="256" cy="256" r="148" fill="none" stroke="#27272A" stroke-width="44"/>
+  <path d="M256 108A148 148 0 1 1 127.83 182" fill="none" stroke="url(#pulseauth-ring)" stroke-width="44" stroke-linecap="round"/>
+  <path d="M172 256H212L236 188L276 324L300 256H340" fill="none" stroke="#FAFAFA" stroke-width="30" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

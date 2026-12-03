@@ -1,0 +1,13 @@
+# Dependencies and build output
+node_modules/
+dist/
+
+# Local environment and editor/agent settings
+.env*
+.claude/
+
+# Logs, archives, local databases, OS files
+*.log
+*.tar.gz
+*.db
+.DS_Store

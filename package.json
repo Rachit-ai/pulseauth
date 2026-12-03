@@ -1,0 +1,29 @@
+{
+  "name": "pulseauth",
+  "version": "1.0.0",
+  "private": true,
+  "description": "PulseAuth: a 100% client-side TOTP/HOTP authenticator with an AES-256-GCM vault unlocked by a master passphrase.",
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build && node scripts/postbuild.js",
+    "preview": "vite preview",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "jsqr": "1.4.0",
+    "qrcode-generator": "2.0.4",
+    "react": "18.3.1",
+    "react-dom": "18.3.1"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "4.7.0",
+    "postcss": "8.5.30",
+    "tailwindcss": "3.4.19",
+    "vite": "6.4.6",
+    "vitest": "3.2.7"
+  }
+}
